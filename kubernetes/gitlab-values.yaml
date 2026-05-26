@@ -1,0 +1,48 @@
+global:
+  hosts:
+    # Set to your new master node IP address
+    domain: 192.168.5.225.nip.io 
+  ingress:
+    configureCertmanager: false
+    provider: traefik
+    # Force K3s Traefik to handle the routing
+    class: traefik
+  certmanager:
+    install: false
+  minio:
+    enabled: true
+
+certmanager-issuer:
+  email: admin@192.168.5.225.nip.io
+
+# Disable heavy external components
+nginx-ingress:
+  enabled: false
+prometheus:
+  install: false
+gitlab-runner:
+  install: false
+
+# Enable bundled components supported on the v9 branch
+postgresql:
+  install: true
+redis:
+  install: true
+registry:
+  enabled: false
+
+# Configure bundled MinIO storage details
+minio:
+  ingress:
+    enabled: false
+  persistence:
+    size: 10Gi
+
+# Limit resources for your 4GB nodes
+gitlab:
+  webservice:
+    minReplicas: 1
+    maxReplicas: 1
+  sidekiq:
+    minReplicas: 1
+    maxReplicas: 1

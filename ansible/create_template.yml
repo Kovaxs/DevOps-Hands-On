@@ -1,0 +1,52 @@
+---
+- name: Proxmox ISO Template Provisioning
+  hosts: proxmox_host
+  gather_facts: false
+  vars:
+    pve_api_host: "{{ inventory_hostname }}" 
+    pve_api_user: "root@pam"
+    pve_api_password: ""
+    vmid_target: 9004
+
+  tasks:
+    - name: Ensure Ubuntu 26.04 LTS ISO is locally downloaded
+      ansible.builtin.get_url:
+        url: "https://releases.ubuntu.com/26.04/ubuntu-26.04-live-server-amd64.iso"
+        dest: "/var/lib/vz/template/iso/ubuntu-26.04-live-server-amd64.iso"
+        mode: '0644'
+
+    - name: Construct Virtual Machine Shell configuration via API
+      community.proxmox.proxmox_kvm:
+        api_host: "{{ pve_api_host }}"
+        api_user: "{{ pve_api_user }}"
+        api_password: "{{ pve_api_password }}"
+        validate_certs: false
+        node: "prox"
+        vmid: "{{ vmid_target }}"
+        name: "ubuntu2604-ansible-template-v2"
+        ostype: "l26"
+        cores: 2
+        memory: 2048
+        agent: "enabled=1"
+        scsihw: "virtio-scsi-single"
+        scsi:
+          scsi0: "local-lvm:20"
+        ide:
+          ide0: "local-lvm:cloudinit"
+          ide2: "local:iso/ubuntu-26.04-live-server-amd64.iso,media=cdrom"
+        net:
+          net0: "virtio,bridge=vmbr0"
+        boot: "order=ide2;scsi0"
+        state: present   # Keep this so it creates the VM shell
+
+    - name: Instructional Prompt
+      ansible.builtin.debug:
+        msg: 
+          - "VM {{ vmid_target }} has been successfully created."
+          - "1. Open Proxmox WebUI, boot the VM, and complete the standard Ubuntu installation."
+          - "2. INSIDE THE UBUNTU TERMINAL right before shutting down, run these clean commands:"
+          - "   sudo apt update && sudo apt install -y cloud-init"
+          - "   sudo cloud-init clean --logs"
+          - "   sudo poweroff"
+          - "3. Once stopped, execute this on your Proxmox Host terminal node to lock it:"
+          - "   qm template {{ vmid_target }}"

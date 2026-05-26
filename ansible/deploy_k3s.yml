@@ -1,0 +1,60 @@
+---
+- name: Prepare Infrastructure Prerequisites
+  hosts: k3s_nodes
+  become: true
+  tasks:
+    - name: Ensure UFW Firewall is completely disabled
+      ansible.builtin.systemd:
+        name: ufw
+        state: stopped
+        enabled: false
+      failed_when: false
+
+- name: Initialize K3s Primary Master Node
+  hosts: "{{ groups['k3s_nodes'][0] }}"
+  become: true
+  tasks:
+    - name: Download and install K3s on Primary Master
+      ansible.builtin.shell: >
+        curl -sfL https://get.k3s.io | sh -s - server \
+        --cluster-init \
+        --node-name "k3s-master-1"
+      args:
+        creates: /usr/local/bin/k3s
+
+    - name: Extract the secure Cluster Join Token
+      ansible.builtin.command: cat /var/lib/rancher/k3s/server/node-token
+      register: k3s_token
+      changed_when: false
+
+    - name: Pause to allow Primary Master etcd to initialize completely
+      ansible.builtin.pause:
+        seconds: 15
+
+# Let's clean and join the remaining nodes using unique names
+- name: Join Secondary Master Nodes to the Cluster
+  hosts: "{{ groups['k3s_nodes'][1:] }}"
+  become: true
+  vars:
+    primary_master: "{{ groups['k3s_nodes'][0] }}"
+  tasks:
+    - name: Clean out failed systemd services
+      ansible.builtin.command: /usr/local/bin/k3s-uninstall.sh
+      failed_when: false
+
+    - name: Deep purge old database configuration directory states
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      with_items:
+        - /var/lib/rancher/k3s
+        - /etc/rancher/k3s
+
+    - name: Join secondary nodes as master control planes with unique names
+      ansible.builtin.shell: >
+        curl -sfL https://get.k3s.io | sh -s - server \
+        --server "https://{{ primary_master }}:6443" \
+        --token "{{ hostvars[primary_master]['k3s_token']['stdout'] }}" \
+        --node-name "k3s-master-{{ ansible_default_ipv4.address | replace('.', '-') }}"
+      args:
+        creates: /usr/local/bin/k3s

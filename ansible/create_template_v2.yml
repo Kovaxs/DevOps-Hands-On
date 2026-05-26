@@ -1,0 +1,60 @@
+---
+- name: Proxmox Cloud-Image Template Provisioning
+  hosts: proxmox_host
+  gather_facts: false
+  vars:
+    pve_api_host: "{{ inventory_hostname }}" 
+    pve_api_user: "root@pam"
+    pve_api_password: ""
+    vmid_target: 9005
+
+  tasks:
+    - name: Download Official Ubuntu 26.04 Minimal Cloud Image
+      ansible.builtin.get_url:
+        url: "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+        dest: "/var/lib/vz/template/iso/ubuntu-26.04-cloudimg.img"
+        mode: '0644'
+
+    - name: Construct Virtual Machine Shell configuration via API
+      community.proxmox.proxmox_kvm:
+        api_host: "{{ pve_api_host }}"
+        api_user: "{{ pve_api_user }}"
+        api_password: "{{ pve_api_password }}"
+        validate_certs: false
+        node: "prox"
+        vmid: "{{ vmid_target }}"
+        name: "ubuntu2604-ansible-template"
+        ostype: "l26"
+        cores: 2
+        memory: 2048
+        agent: "enabled=1"
+        scsihw: "virtio-scsi-single"
+        ide:
+          ide0: "local-lvm:cloudinit"
+        net:
+          net0: "virtio,bridge=vmbr0"
+        state: present
+
+    # Import the downloaded disk directly into the VM storage system slot
+    - name: Import Cloud-Image disk to VM storage pool
+      ansible.builtin.command: >
+        qm disk import {{ vmid_target }} /var/lib/vz/template/iso/ubuntu-26.04-cloudimg.img local-lvm
+      register: disk_import
+      changed_when: "'Successfully imported' in disk_import.stdout"
+
+    # Attach the imported storage disk and set the boot order options
+    - name: Attach imported disk and configure boot order variables
+      ansible.builtin.command: >
+        qm set {{ vmid_target }} --scsi0 local-lvm:vm-{{ vmid_target }}-disk-0 --boot order=scsi0
+
+    # Resize the image disk to 20G so you have enough room for Kubernetes
+    - name: Resize Cloud-Image disk partition size
+      ansible.builtin.command: qm resize {{ vmid_target }} scsi0 20G
+
+    # Wipes the memory markers instantly before turning it into a template
+    - name: Reset Cloud-Init instance execution parameters on the host metadata
+      ansible.builtin.command: qm set {{ vmid_target }} --cicustom "user=local:snippets/empty.yaml"
+      failed_when: false # Ignore if snippets storage isn't completely indexed yet
+
+    - name: Transform Virtual Machine configuration into a Master Template
+      ansible.builtin.command: qm template {{ vmid_target }}
