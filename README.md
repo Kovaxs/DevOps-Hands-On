@@ -11,11 +11,11 @@ A hands-on tutorial repository that demonstrates how to build a complete infrast
 
 ## What This Repo Teaches
 
-| Tool | What It Does Here | Folder |
-|------|-------------------|--------|
-| **Ansible** | Creates a golden VM template on Proxmox VE and bootstraps K3s across nodes | [`ansible/`](ansible/) |
-| **Terraform** | Declaratively provisions 3 VMs from the template (infrastructure as code) | [`terraform/`](terraform/) |
-| **Kubernetes** | Manages the K3s cluster and deploys GitLab via Helm | [`kubernetes/`](kubernetes/) |
+| Tool           | What It Does Here                                                          | Folder                       |
+| -------------- | -------------------------------------------------------------------------- | ---------------------------- |
+| **Ansible**    | Creates a golden VM template on Proxmox VE and bootstraps K3s across nodes | [`ansible/`](ansible/)       |
+| **Terraform**  | Declaratively provisions 3 VMs from the template (infrastructure as code)  | [`terraform/`](terraform/)   |
+| **Kubernetes** | Manages the K3s cluster and deploys GitLab via Helm                        | [`kubernetes/`](kubernetes/) |
 
 ---
 
@@ -24,21 +24,21 @@ A hands-on tutorial repository that demonstrates how to build a complete infrast
 ```text
 ┌─────────────────────────────────────────────────────────┐
 │  1. ANSIBLE ──▶ Creates Ubuntu 26.04 VM template        │
-│                    on Proxmox VE (golden image)          │
-│                    + Bootstrap K3s cluster on the VMs    │
+│                    on Proxmox VE (golden image)         │
+│                    + Bootstrap K3s cluster on the VMs   │
 └───────────────────────────┬─────────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────────┐
 │  2. TERRAFORM ──▶ Clones the template into 3 VMs        │
-│                    (CPU, RAM, disk, network via IaC)     │
-│                    Uses cloud-init for initial setup     │
+│                    (CPU, RAM, disk, network via IaC)    │
+│                    Uses cloud-init for initial setup    │
 └───────────────────────────┬─────────────────────────────┘
                             │
                             ▼
 ┌─────────────────────────────────────────────────────────┐
 │  3. KUBERNETES ──▶ K3s cluster runs on the 3 nodes      │
-│                    Helm deploys GitLab into the cluster  │
+│                    Helm deploys GitLab into the cluster │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -72,14 +72,14 @@ A hands-on tutorial repository that demonstrates how to build a complete infrast
 
 ## Prerequisites
 
-| Component | Requirement |
-|-----------|-------------|
-| **Proxmox VE** | 8.x+ with API access enabled |
-| **Ansible** | 9.x+ with `community.proxmox` collection |
-| **Terraform** | 1.9+ |
-| **Helm** | 3.x+ (for GitLab deployment) |
-| **kubectl** | Latest stable (for cluster interaction) |
-| **SSH key** | Key pair for VM access (`~/.ssh/id_ed25519` or similar) |
+| Component      | Requirement                                             |
+| -------------- | ------------------------------------------------------- |
+| **Proxmox VE** | 8.x+ with API access enabled                            |
+| **Ansible**    | 9.x+ with `community.proxmox` collection                |
+| **Terraform**  | 1.9+                                                    |
+| **Helm**       | 3.x+ (for GitLab deployment)                            |
+| **kubectl**    | Latest stable (for cluster interaction)                 |
+| **SSH key**    | Key pair for VM access (`~/.ssh/id_ed25519` or similar) |
 
 Install the required Ansible collection:
 
@@ -118,6 +118,7 @@ terraform apply
 ```
 
 Terraform creates:
+
 - `ubuntu-node-1` — VM ID 806 (2 vCPU, 8 GB RAM)
 - `ubuntu-node-2` — VM ID 807 (2 vCPU, 8 GB RAM)
 - `ubuntu-node-3` — VM ID 808 (2 vCPU, 8 GB RAM)
@@ -143,6 +144,7 @@ ansible-playbook -i hosts.ini deploy_k3s.yml
 ```
 
 This sets up a 3-node K3s cluster with embedded etcd, consisting of:
+
 - 1 primary master node (cluster-init)
 - 2 additional master nodes (HA control plane)
 
@@ -177,18 +179,21 @@ kubectl get secret gitlab-gitlab-initial-root-password -n gitlab \
 ## Key Concepts Demonstrated
 
 ### Infrastructure as Code (Terraform)
+
 - Declarative resource definitions using HCL
 - Provider configuration and version locking
 - Cloud-init integration for first-boot provisioning
 - State management and idempotent applies
 
 ### Configuration Management (Ansible)
+
 - Agentless automation over SSH and APIs
 - Playbook structure with targeted host groups
 - Template/image baking workflows
 - Multi-node cluster bootstrapping
 
 ### Container Orchestration (Kubernetes)
+
 - K3s lightweight Kubernetes distribution
 - Helm chart deployments
 - Cluster access configuration (kubeconfig management)
